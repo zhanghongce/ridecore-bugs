@@ -1,5 +1,5 @@
---- a/exunit_ldst.v
-+++ b/exunit_ldst.v
+--- a/src/fpga/exunit_ldst.v
++++ b/src/fpga/exunit_ldst.v
 @@ -59,7 +59,7 @@
     assign rob_we = insnvalid_latch;
     assign wrrftag = rrftag_latch;

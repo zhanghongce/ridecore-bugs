@@ -6,6 +6,18 @@ I used Icarus Verilog 11.0 with the unmodified upstream `src/fpga/topsim.v`, ins
 
 ## Reproducer
 
+From the workspace root, run
+
+```sh
+bash checkpoint-report/simulate.sh
+bash checkpoint-report/validate-fix.sh
+```
+
+`simulate.sh` compiles directly against the nested upstream checkout and
+expects the reported assertion failure. `validate-fix.sh` applies only
+[repair.patch](repair.patch) to one temporary copy of `arf.v`, then runs
+the bug-trigger and control programs. Both must retire `x1=52, x2=53`.
+
 The following sequence starts at PC 0. Addresses are decimal byte offsets. The dependent increments delay retirement of the jump until after its target reads x1.
 
 ```asm
@@ -116,8 +128,27 @@ The JAL in lane 1 gets result tag 12 and the younger ADDI in lane 2 gets tag 13.
 3. The [lane 1 tag condition](https://github.com/ridecore/ridecore/blob/200c6a663e01cb2231004bb2543e7ce8b1c92cca/src/fpga/arf.v#L842-L845) also fails because the two speculation tags are both `00010`. In addition, [the masked lane 2 write](https://github.com/ridecore/ridecore/blob/200c6a663e01cb2231004bb2543e7ce8b1c92cca/src/fpga/arf.v#L982-L983) assigns the old tag bit back to the same destination. That later nonblocking assignment would override a corrected lane 1 write. The pattern repeats across tag bits.
 4. [Recovery restores bank 1](https://github.com/ridecore/ridecore/blob/200c6a663e01cb2231004bb2543e7ce8b1c92cca/src/fpga/arf.v#L457-L464). With busy clear, [the operand selector](https://github.com/ridecore/ridecore/blob/200c6a663e01cb2231004bb2543e7ce8b1c92cca/src/fpga/srcopr_manager.v#L17-L22) accepts the old committed value of x1 as ready.
 
-## Suggested fix and regression
+## The fix that can be applied and regression
 
-For each checkpoint and destination, apply the lane visibility masks before resolving write priority. The youngest visible writer should supply the tag and set busy. A masked lane should issue no tag assignment. Preserve the master table’s existing priority.
+The checkpoint busy enables previously reused the master-table
+same-destination priority, so lane 1 could fail to set a checkpoint busy
+bit even when lane 2 was excluded by that checkpoint's visibility mask.
+The fix computes each checkpoint busy enable from its own lane mask:
 
-I tested a local candidate implementing this rule. Both cases above retired x1 = 52 and x2 = 53. A useful regression would also check every bank on ordinary dispatch edges, including simultaneous retirement, to ensure the saved busy bit and tag agree with the youngest visible writer.
+```verilog
+setbusy1_b = settagbusy1 && wesetvec1[b]
+setbusy2_b = settagbusy2 && wesetvec2[b]
+```
+
+The existing lane-2 checkpoint updates use a self-assignment when their
+bank mask is clear. That self-assignment occurs after the lane-1 update
+and can restore the old tag. The patch therefore reapplies lane 1's six
+tag bits after both lane blocks whenever lane 1 is visible and lane 2 is
+masked from that bank. If both lanes are visible, the existing lane-2
+write still runs last and retains priority. The master table keeps its
+original same-destination priority.
+
+Both programs above completed with x1 = 52 and x2 = 53 after applying
+only this patch. A useful additional regression would check every bank
+on ordinary dispatch edges, including simultaneous retirement, to ensure
+the checkpoint busy bit and tag agree with the visible writer.

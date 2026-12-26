@@ -1,5 +1,5 @@
---- a/rs_ldst.v
-+++ b/rs_ldst.v
+--- a/src/fpga/rs_ldst.v
++++ b/src/fpga/rs_ldst.v
 @@ -245,8 +245,9 @@
     
     reg [`LDST_ENT_NUM-1:0] 	   specbitvec;

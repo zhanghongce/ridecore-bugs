@@ -1,66 +1,68 @@
-# A store waiting for space misses branch resolution
+# A held store misses branch resolution
 
-The [full-buffer gate](../full-store-buffer-report/bug-report.md) allows
-a store to wait in the load/store execution stage for several cycles.
-A correctly predicted branch can resolve during that wait. Before the
-[repair](repair.patch), the waiting store kept its speculative flag.
-Reusing the label for a later misprediction discarded the older store
-even though it had already been accepted by the buffer.
+The load/store stage retains a store and its speculation metadata while the
+operation cannot complete. A correctly predicted branch can resolve while
+that store is held. Upstream Ridecore does not clear the held store's
+speculation bit when the resolving branch has the same label. A later
+redirect can reuse that label and discard a store whose branch already
+succeeded.
 
-The local [pipeline](../../ridecore/src/fpga/pipeline.v#L1759) now clears
-the held flag on a successful prediction with a matching label. Issuing
-a new request takes priority. The reservation station already accounts
-for same-cycle success on that path. A different label leaves the held
-flag intact.
+The fix that can be applied is supplied in [repair.patch](repair.patch).
+It clears the held flag on a successful prediction with a matching label.
+Issuing a new load/store request takes priority, and a different label
+leaves the held flag unchanged.
 
 ## Reproduction
 
-From `example/ridecore-verify`, run `make word-memory` to check the local
-repairs in Verilog and Lean. Run `bash stalled-store-report/simulate.sh`
-for the [testbench](repro.v) alone. It tests the local RTL and a temporary
-copy with the held-flag change reversed. Run
-`make stalled-store-counterexample` to generate the earlier pipeline
-in `tmp/stalled-store-original/` and check the
-[Lean counterexample](Counterexample.lean).
+From the workspace root, run
 
-## Execution from reset
+```sh
+bash stalled-store-report/simulate.sh
+bash stalled-store-report/validate-fix.sh
+```
 
-[HeldTrace.lean](HeldTrace.lean) and the Verilog testbench initialize
-registers to zero and data RAM words 256 through 288 to 85. All addresses
-in the instruction table are byte addresses. The predictor selects
-fallthrough.
+`simulate.sh` compiles the testbench directly against upstream Ridecore and
+exposes the stale flag. `validate-fix.sh` creates one temporary copy of
+`pipeline.v`, applies only this report's fix, and expects the flag to clear.
+The Ridecore checkout is not modified.
+
+## Testbench
+
+The [testbench](repro.v) initializes registers to zero. It fills the store
+buffer and issues a later store with speculation label `00100`, then
+resolves a correctly predicted branch with the same label.
 
 | Byte PC | Instruction | Purpose |
 |---|---|---|
 | 0–88 | 23 × `addi x1,x1,1` | Delay both branches |
 | 92, 96 | `beq x1,x0,+8` | Resolve two labels in consecutive cycles |
-| 100–228 | 33 × `sw x0,offset(x0)` | Write zero to addresses 1024 through 1152 in steps of four |
-| 232–244 | 4 × `bne x0,x0,+8` | Advance the speculation labels |
-| 248 | `beq x0,x0,+8` | Reuse label 00100 and redirect to PC 256 |
-| 252 | NOP | Squashed |
-| 256 | `lw x2,1152(x0)` | Read the last store |
+| 100–228 | 33 × `sw x0,offset(x0)` | Fill the store buffer and issue store 33 |
 
-Cycle numbering starts at zero after reset. At cycle 52 the buffer is
-full and the second branch resolves correctly with label 00100. Store
-33 is already in the execution stage. It cannot enqueue until cycle 56.
-The repaired RTL enqueues it in slot 0 with its flag clear. At cycle 60
-the younger redirect reuses label 00100. The entry survives and forwards
-zero to the load at cycle 65.
+At cycle 51, the store buffer is full, the load/store issue signal is low,
+the matching branch reports success, both held and branch labels are
+`00100`, and the held speculation flag is set. At cycle 52 the observed
+result distinguishes upstream from the fix:
 
-| After 100 clocks | Earlier RTL | Repaired RTL |
+| Cycle | Upstream RTL | With the fix that can be applied |
 |---|---:|---:|
-| Store commits | 33 | 33 |
-| RAM writes | 32 | 33 |
-| x2 | 85 | 0 |
-| RAM word 288 | 85 | 0 |
+| 51 | Matching success, held flag = 1 | Matching success, held flag = 1 |
+| 52 | Held flag remains **1** | Held flag becomes **0** |
 
-The earlier generated pipeline disagrees with Sail after 77 retirements.
-The [regression](Replay.lean) checks the repaired pipeline against Sail
-after 61 and 100 clocks, including PC, registers, retirement count and
-all 2048 observable words. It also checks the environment, synchronous
-data bus and a supported prefix of 200 Sail steps.
+The test stops after this check. It intentionally does not depend on later
+store-buffer behavior, so it isolates this pipeline fix.
 
-[FlightMemory.lean](../Refinement/FlightMemory.lean) proves the flag
-update on both held and newly issued requests for arbitrary pipeline
-states. These proofs use only standard Lean axioms. The closed trace
-certificates use `native_decide` and trust Lean's native evaluator.
+## Cause and fix
+
+The load/store metadata registers are updated when a new request issues,
+but upstream has no update for a request that remains held across a
+successful branch resolution. The fix adds:
+
+```verilog
+end else if (prsuccess &&
+             (buf_spectag_ldst == buf_spectag_branch)) begin
+   buf_specbit_ldst <= 0;
+end
+```
+
+This branch runs only when a new request is not being issued and the
+resolved branch label matches the held label.

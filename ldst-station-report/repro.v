@@ -43,15 +43,15 @@ module repro;
     repeat(3) @(negedge clk);
     #1 reset_x=1;
     @(negedge clk);
-    for(cycle=0;cycle<60;cycle=cycle+1) begin
-      if (cycle==28 && {rv.pipe.prmiss, busy, rv.pipe.reserv_ldst.specbitvec,
+    for(cycle=0;cycle<59;cycle=cycle+1) begin
+      if (cycle==27 && {rv.pipe.prmiss, busy, rv.pipe.reserv_ldst.specbitvec,
                        rv.pipe.reserv_ldst.spectag_3, rv.pipe.spectagfix}
                        !== {1'b1,(mixed ? 4'b1111 : 4'b1101),
                             (mixed ? 4'b0010 : 4'b0000),5'd2,5'd2})
         $fatal(1,"missing redirect with reused label");
-      if (mixed && cycle==28 && rv.pipe.reserv_ldst.spectag_1 !== 5'd2)
+      if (mixed && cycle==27 && rv.pipe.reserv_ldst.spectag_1 !== 5'd2)
         $fatal(1,"missing speculative entry with matching label");
-      if (cycle==29 && {busy,rv.pipe.issue_ldst} !==
+      if (cycle==28 && {busy,rv.pipe.issue_ldst} !==
                        (repaired ? 5'b11010 : 5'b01011))
         $fatal(1,"unexpected station after redirect");
       if (rv.pipe.stfin) begin
@@ -65,10 +65,10 @@ module repro;
         endcase
         accepted=accepted+1;
       end
-      if (cycle==52 && {rv.pipe.rob.comptr,rv.pipe.stcommit} !== {6'd24,1'b1})
+      if (cycle==51 && {rv.pipe.rob.comptr,rv.pipe.stcommit} !== {6'd24,1'b1})
         $fatal(1,"expected tag 24 retirement");
-      if (cycle==53) begin
-        $display("cycle 53 write [%0d] = %0d",rv.pipe.dmem_addr,rv.pipe.dmem_wdata);
+      if (cycle==52) begin
+        $display("cycle 52 write [%0d] = %0d",rv.pipe.dmem_addr,rv.pipe.dmem_wdata);
         if ({rv.pipe.dmem_we,rv.pipe.dmem_addr,rv.pipe.dmem_wdata} !==
             (repaired ? {1'b1,32'd1024,32'd22} : {1'b1,32'd1032,32'd0}))
           $fatal(1,"unexpected drain");

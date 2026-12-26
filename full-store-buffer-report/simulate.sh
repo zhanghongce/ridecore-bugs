@@ -1,23 +1,21 @@
 #!/usr/bin/env bash
+# Reproduce the full-store-buffer overwrite bug directly with upstream RTL.
 set -euo pipefail
-here=$(cd "$(dirname "$0")" && pwd)
-src="$here/../../ridecore/src/fpga"
-build="$here/../tmp/full-store-buffer"
+
+here=$(cd -- "$(dirname -- "$0")" && pwd)
+workspace=$(cd -- "$here/.." && pwd)
+src="$workspace/ridecore/src/fpga"
+build="$workspace/tmp/full-store-buffer/reproduce"
 mkdir -p "$build"
 cd "$build"
-export TMPDIR=$PWD
 
 files=()
 for f in "$src"/*.v; do
-  case "$f" in
-    */top.v|*/system.v|*/uart.v|*/imem_outa.v|*/define.v|*/exunit_ldst.v) continue;;
-  esac
+  case "$f" in */top.v|*/system.v|*/uart.v|*/imem_outa.v|*/define.v) continue;; esac
   files+=("$f")
 done
 
-iverilog -g2012 -I"$src" -s repro -o repro.vvp "$here/repro.v" "$src/exunit_ldst.v" "${files[@]}"
-vvp repro.vvp
-
-patch -R --batch -o original.v "$src/exunit_ldst.v" < "$here/repair.patch"
-iverilog -g2012 -I"$src" -s repro -o original.vvp "$here/repro.v" original.v "${files[@]}"
-vvp original.vvp +original
+iverilog -g2012 -I"$src" -s repro -o reproduce.vvp "$here/repro.v" "${files[@]}"
+vvp reproduce.vvp +original | tee reproduce.log
+grep -q 'commits=33 writes=32 x2=85 RAM\[256\]=85 RAM\[257\]=85' reproduce.log
+echo "Full-store-buffer bug reproduced: two stores overwrite live entries and are lost."

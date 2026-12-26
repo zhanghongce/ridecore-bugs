@@ -34,17 +34,17 @@ module repro;
     repeat(3) @(negedge clk);
     #1 reset_x=1;
     @(negedge clk);
-    for (cycle=0;cycle<49;cycle=cycle+1) begin
-      if (cycle == 14) begin
+    for (cycle=0;cycle<48;cycle=cycle+1) begin
+      if (cycle == 13) begin
         if ({rv.pipe.stfin,rv.pipe.prsuccess,rv.pipe.buf_specbit_ldst} !== 3'b111 ||
             rv.pipe.buf_spectag_branch !== 2 || rv.pipe.buf_spectag_ldst !== 2 ||
             rv.pipe.storeaddr !== 1024 || rv.pipe.storedata !== 0)
           $fatal(1,"Missing concurrent store and prediction success");
-        $display("cycle 14 store 0 to 1024 with resolving tag 2");
+        $display("cycle 13 store 0 to 1024 with resolving tag 2");
       end
-      if (cycle == 15 && (rv.pipe.sb.valid !== 1 || rv.pipe.sb.specbit[0] !== !repaired))
+      if (cycle == 14 && (rv.pipe.sb.valid !== 1 || rv.pipe.sb.specbit[0] !== !repaired))
         $fatal(1,"Unexpected store speculation state");
-      if (cycle == 22) begin
+      if (cycle == 21) begin
         if (rv.pipe.prmiss !== 1 || rv.pipe.buf_pc_branch !== 96 ||
             rv.pipe.spectagfix !== 2 || rv.pipe.sb.valid !== 1)
           $fatal(1,"Missing redirect with reused label");

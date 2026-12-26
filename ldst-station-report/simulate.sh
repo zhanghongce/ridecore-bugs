@@ -1,25 +1,21 @@
 #!/usr/bin/env bash
+# Reproduce the LDST reservation-station bug directly with upstream RTL.
 set -euo pipefail
-here=$(cd "$(dirname "$0")" && pwd)
-src="$here/../../ridecore/src/fpga"
-build="$here/../tmp/ldst-station"
+
+here=$(cd -- "$(dirname -- "$0")" && pwd)
+workspace=$(cd -- "$here/.." && pwd)
+src="$workspace/ridecore/src/fpga"
+build="$workspace/tmp/ldst-station/reproduce"
 mkdir -p "$build"
 cd "$build"
-export TMPDIR=$PWD
 
 files=()
 for f in "$src"/*.v; do
-  case "$f" in
-    */top.v|*/system.v|*/uart.v|*/imem_outa.v|*/define.v|*/rs_ldst.v) continue;;
-  esac
+  case "$f" in */top.v|*/system.v|*/uart.v|*/imem_outa.v|*/define.v) continue;; esac
   files+=("$f")
 done
 
-iverilog -g2012 -I"$src" -s repro -o repro.vvp "$here/repro.v" "$src/rs_ldst.v" "${files[@]}"
-vvp repro.vvp
-vvp repro.vvp +mixed
-
-patch -R --batch -o original.v "$src/rs_ldst.v" < "$here/repair.patch"
-iverilog -g2012 -I"$src" -s repro -o original.vvp "$here/repro.v" original.v "${files[@]}"
-vvp original.vvp +original
-vvp original.vvp +original +mixed
+iverilog -g2012 -I"$src" -s repro -o reproduce.vvp "$here/repro.v" "${files[@]}"
+vvp reproduce.vvp +original | tee reproduce.log
+grep -q 'PASS station label reuse (repaired=0, mixed=0)' reproduce.log
+echo "LDST-station bug reproduced: tag 28 passes tag 24 and the older store is lost."

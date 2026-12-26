@@ -1,5 +1,5 @@
---- a/pipeline.v
-+++ b/pipeline.v
+--- a/src/fpga/pipeline.v
++++ b/src/fpga/pipeline.v
 @@ -1756,6 +1756,9 @@
  	 buf_dstval_ldst <= dstval_ldst;
  	 buf_spectag_ldst <= spectag_ldst;

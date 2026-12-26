@@ -1,5 +1,5 @@
---- a/example/ridecore/src/fpga/storebuf.v
-+++ b/example/ridecore/src/fpga/storebuf.v
+--- a/src/fpga/storebuf.v
++++ b/src/fpga/storebuf.v
 @@ -154,10 +154,10 @@
        if (reset | prmiss) begin
  	 specbit <= 0;

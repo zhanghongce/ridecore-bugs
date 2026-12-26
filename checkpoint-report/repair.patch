@@ -1,0 +1,99 @@
+--- a/src/fpga/arf.v
++++ b/src/fpga/arf.v
+@@ -281,7 +281,9 @@
+ 				   (setbusy2_master && (settagbusy2_addr == comreg2)));
+ 
+    
+-   wire 			 setbusy1_0 = settagbusy1_prior2 && wesetvec1[0];
++   // A checkpoint can include lane 1 but exclude lane 2 on a JAL.
++   // Apply each lane's mask before resolving same-register writes.
++   wire 			 setbusy1_0 = settagbusy1 && wesetvec1[0];
+    
+    wire 			 setbusy2_0 = settagbusy2 && wesetvec2[0];
+ 
+@@ -299,7 +301,7 @@
+ 				 ~((setbusy1_0 && (settagbusy1_addr == comreg2)) ||
+ 				   (setbusy2_0 && (settagbusy2_addr == comreg2)));
+ 
+-   wire 			 setbusy1_1 = settagbusy1_prior2 && wesetvec1[1];
++   wire 			 setbusy1_1 = settagbusy1 && wesetvec1[1];
+    
+    wire 			 setbusy2_1 = settagbusy2 && wesetvec2[1];
+ 
+@@ -317,7 +319,7 @@
+ 				 ~((setbusy1_1 && (settagbusy1_addr == comreg2)) ||
+ 				   (setbusy2_1 && (settagbusy2_addr == comreg2)));
+ 
+-   wire 			 setbusy1_2 = settagbusy1_prior2 && wesetvec1[2];
++   wire 			 setbusy1_2 = settagbusy1 && wesetvec1[2];
+    
+    wire 			 setbusy2_2 = settagbusy2 && wesetvec2[2];
+ 
+@@ -335,7 +337,7 @@
+ 				 ~((setbusy1_2 && (settagbusy1_addr == comreg2)) ||
+ 				   (setbusy2_2 && (settagbusy2_addr == comreg2)));
+ 
+-   wire 			 setbusy1_3 = settagbusy1_prior2 && wesetvec1[3];
++   wire 			 setbusy1_3 = settagbusy1 && wesetvec1[3];
+    
+    wire 			 setbusy2_3 = settagbusy2 && wesetvec2[3];
+ 
+@@ -353,7 +355,7 @@
+ 				 ~((setbusy1_3 && (settagbusy1_addr == comreg2)) ||
+ 				   (setbusy2_3 && (settagbusy2_addr == comreg2)));
+ 
+-   wire 			 setbusy1_4 = settagbusy1_prior2 && wesetvec1[4];
++   wire 			 setbusy1_4 = settagbusy1 && wesetvec1[4];
+    
+    wire 			 setbusy2_4 = settagbusy2 && wesetvec2[4];
+ 
+@@ -1049,6 +1051,49 @@
+ 	    tag5_4[settagbusy2_addr] <= wesetvec2[4] ? 
+ 					settag2[5] : tag5_4[settagbusy2_addr];
+ 	 end
++
++	 // A masked lane 2 must not restore an old tag over a visible
++	 // lane 1 write. Reapply lane 1 when it is the only visible writer.
++	 if (setbusy1_0 && ~wesetvec2[0]) begin
++	    tag0_0[settagbusy1_addr] <= settag1[0];
++	    tag1_0[settagbusy1_addr] <= settag1[1];
++	    tag2_0[settagbusy1_addr] <= settag1[2];
++	    tag3_0[settagbusy1_addr] <= settag1[3];
++	    tag4_0[settagbusy1_addr] <= settag1[4];
++	    tag5_0[settagbusy1_addr] <= settag1[5];
++	 end
++	 if (setbusy1_1 && ~wesetvec2[1]) begin
++	    tag0_1[settagbusy1_addr] <= settag1[0];
++	    tag1_1[settagbusy1_addr] <= settag1[1];
++	    tag2_1[settagbusy1_addr] <= settag1[2];
++	    tag3_1[settagbusy1_addr] <= settag1[3];
++	    tag4_1[settagbusy1_addr] <= settag1[4];
++	    tag5_1[settagbusy1_addr] <= settag1[5];
++	 end
++	 if (setbusy1_2 && ~wesetvec2[2]) begin
++	    tag0_2[settagbusy1_addr] <= settag1[0];
++	    tag1_2[settagbusy1_addr] <= settag1[1];
++	    tag2_2[settagbusy1_addr] <= settag1[2];
++	    tag3_2[settagbusy1_addr] <= settag1[3];
++	    tag4_2[settagbusy1_addr] <= settag1[4];
++	    tag5_2[settagbusy1_addr] <= settag1[5];
++	 end
++	 if (setbusy1_3 && ~wesetvec2[3]) begin
++	    tag0_3[settagbusy1_addr] <= settag1[0];
++	    tag1_3[settagbusy1_addr] <= settag1[1];
++	    tag2_3[settagbusy1_addr] <= settag1[2];
++	    tag3_3[settagbusy1_addr] <= settag1[3];
++	    tag4_3[settagbusy1_addr] <= settag1[4];
++	    tag5_3[settagbusy1_addr] <= settag1[5];
++	 end
++	 if (setbusy1_4 && ~wesetvec2[4]) begin
++	    tag0_4[settagbusy1_addr] <= settag1[0];
++	    tag1_4[settagbusy1_addr] <= settag1[1];
++	    tag2_4[settagbusy1_addr] <= settag1[2];
++	    tag3_4[settagbusy1_addr] <= settag1[3];
++	    tag4_4[settagbusy1_addr] <= settag1[4];
++	    tag5_4[settagbusy1_addr] <= settag1[5];
++	 end
+       end
+    end
+ endmodule // renaming_table

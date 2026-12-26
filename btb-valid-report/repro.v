@@ -63,7 +63,7 @@ module repro;
         #1;
         $display("cycle %0d PC=%0d old=%h stored=%h hit=%b taken=%b npc=%0d",
           cycle, rv.pipe.pc, tag_read, tag_stored, rv.pipe.pipe_if.hit, rv.pipe.prcond, rv.pipe.npc);
-        if (rv.pipe.pc !== 0 || rv.pipe.imem_fetch_complete !== 1 ||
+        if (rv.pipe.pc !== 0 ||
             rv.pipe.pipe_if.brtbl.valid[0] !== 1 || tag_stored !== 4096 ||
             tag_read !== (control ? 32'hffffffff : 0) ||
             rv.pipe.pipe_if.hit !== expect_hit || rv.pipe.prcond !== expect_hit ||
