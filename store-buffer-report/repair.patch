@@ -1,0 +1,17 @@
+--- a/example/ridecore/src/fpga/storebuf.v
++++ b/example/ridecore/src/fpga/storebuf.v
+@@ -154,10 +154,10 @@
+       if (reset | prmiss) begin
+ 	 specbit <= 0;
+       end else if (prsuccess) begin
+-	 specbit <= (specbit & specbit_cls) |
+-		    (stfin ? 
+-		     ({`STBUF_ENT_NUM{stspecbit}} << finptr) : 
+-		     `STBUF_ENT_NUM'b0);
++	 // A new entry must also observe this cycle's resolution.
++         specbit <= specbit & specbit_cls;
++         if (stfin)
++           specbit[finptr] <= stspecbit && (stspectag != prtag);
+       end else begin
+ 	 if (stfin) begin
+ 	    specbit[finptr] <= stspecbit;

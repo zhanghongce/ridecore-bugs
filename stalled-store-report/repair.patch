@@ -1,0 +1,12 @@
+--- a/pipeline.v
++++ b/pipeline.v
+@@ -1756,6 +1756,9 @@
+ 	 buf_dstval_ldst <= dstval_ldst;
+ 	 buf_spectag_ldst <= spectag_ldst;
+ 	 buf_specbit_ldst <= specbit_ldst;
++      end else if (prsuccess && (buf_spectag_ldst == buf_spectag_branch)) begin
++         // A store waiting for buffer space still observes branch resolution.
++         buf_specbit_ldst <= 0;
+       end
+    end // always @ (posedge clk)
+ 

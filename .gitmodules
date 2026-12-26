@@ -1,0 +1,3 @@
+[submodule "ridecore"]
+	path = ridecore
+	url = git@github.com:ridecore/ridecore.git

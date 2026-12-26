@@ -1,0 +1,11 @@
+--- a/exunit_ldst.v
++++ b/exunit_ldst.v
+@@ -59,7 +59,7 @@
+    assign rob_we = insnvalid_latch;
+    assign wrrftag = rrftag_latch;
+    assign busy_next = clearbusy ? 1'b0 : busy;
+-   assign stfin = ~killspec1 & busy & ~dstval;
++   assign stfin = ~killspec1 & busy & ~dstval & ~fullsb;
+    assign memoccupy_ld = ~killspec1 & busy & dstval;
+    assign storedata = ex_src2;
+    assign storeaddr = effaddr;

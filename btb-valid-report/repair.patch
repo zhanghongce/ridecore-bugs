@@ -1,0 +1,25 @@
+--- a/src/fpga/btb.v
++++ b/src/fpga/btb.v
+@@ -17,10 +17,18 @@
+    wire [`BTB_IDX_SEL-1:0] 	  waddr = jmpsrc[3+:`BTB_IDX_SEL];
+    wire [`ADDR_LEN-1:0] 	  pc2 = pc+4;
+    
+-   wire 			  hit1 = ((tag_data == pc) && valid[pc[3+:`BTB_IDX_SEL]]) ? 
+-				  1'b1 : 1'b0;
+-   wire 			  hit2 = ((tag_data == pc2) && ~invalid2 
+-					  && valid[pc[3+:`BTB_IDX_SEL]]) ? 1'b1 : 1'b0;
++   // Sample validity from the same pre-write entry as the synchronous
++   // tag and target reads, including a first write at the lookup index.
++   reg lookup_valid;
++   always @ (negedge clk) begin
++      if (reset)
++        lookup_valid <= 1'b0;
++      else
++        lookup_valid <= valid[pc[3+:`BTB_IDX_SEL]];
++   end
++
++   wire hit1 = (tag_data == pc) && lookup_valid;
++   wire hit2 = (tag_data == pc2) && ~invalid2 && lookup_valid;
+    assign hit = hit1 | hit2;
+ 		
+    always @ (negedge clk) begin

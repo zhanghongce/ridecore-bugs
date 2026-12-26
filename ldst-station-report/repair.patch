@@ -1,0 +1,14 @@
+--- a/rs_ldst.v
++++ b/rs_ldst.v
+@@ -245,8 +245,9 @@
+    
+    reg [`LDST_ENT_NUM-1:0] 	   specbitvec;
+ 
+-   //busy invalidation
+-   wire [`LDST_ENT_NUM-1:0] 	   inv_vector =
++   // Once a prediction succeeds its label can be reused. Only live
++   // speculative entries may be killed by a later redirect.
++   wire [`LDST_ENT_NUM-1:0] 	   inv_vector = ~specbitvec |
+ 				   {(spectag_3 & specfixtag) == 0 ? 1'b1 : 1'b0,
+ 				    (spectag_2 & specfixtag) == 0 ? 1'b1 : 1'b0,
+ 				    (spectag_1 & specfixtag) == 0 ? 1'b1 : 1'b0,
